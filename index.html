@@ -399,7 +399,16 @@ async function hurt(r,amt,pierce,cls){const os=owner(r);G.flash=r;
   else{r.dead=true;r.revived=false;r.def=0;log(`💥 ${r.name} foi derrotado de vez e saiu do jogo!`,cls);G.dying=r;render();await sleep(950);G.dying=null;
     if(r.fridge&&os==="p"&&!alive("p").length){G.bonus+=15;log("❄️ O Refrigerador foi o último a cair: +15 moedas!","p")}}
   render();await sleep(250);G.flash=null}
-
+const MP_CONFIG = {
+  apiKey: "AIzaSyAcWXKPBuX6pPVfzdSxqWTNjj6I_tomLA0",
+  authDomain: "robot-game-mp.firebaseapp.com",
+  databaseURL: "https://robot-game-mp-default-rtdb.firebaseio.com",
+  projectId: "robot-game-mp",
+  storageBucket: "robot-game-mp.firebasestorage.app",
+  messagingSenderId: "658351611361",
+  appId: "1:658351611361:web:5034ed553fdb22603706a0",
+  measurementId: "G-Y3ECM3PVJC"
+};
 pendingRoom=readRoom();if(P&&unlocked)afterEnter();else show(P?"login":"acct");
 </script>
 </body>
