@@ -1,0 +1,406 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Robot Game</title>
+<meta name="claude:search" content="Robot Game é um jogo de cartas de robôs contra um bot, com conta local, perfil, moedas, loja de robôs por raridade, cinco slots de elenco, recompensa diária e partidas 6 contra 6 por turnos. Há habilidades como desviar, bloquear, reviver, repelir, fogo, camadas e torreta. Visual escuro com cartas quadradas.">
+<style>
+:root{--bg:#10131c;--panel:#1a1f2e;--card:#232a3d;--text:#e8ecf5;--muted:#8d97b0;--line:#3a4460;--p:#4da3ff;--b:#ff6b6b;--ok:#4cd689;--warn:#ffc857;box-sizing:border-box;padding-top:env(safe-area-inset-top,0px);padding-bottom:env(safe-area-inset-bottom,0px)}
+@media (prefers-color-scheme:light){:root:not([data-theme="dark"]){--bg:#eef1f7;--panel:#fff;--card:#f4f6fb;--text:#1b2133;--muted:#5d6785;--line:#c5cce0}}
+:root[data-theme="dark"]{--bg:#10131c;--panel:#1a1f2e;--card:#232a3d;--text:#e8ecf5;--muted:#8d97b0;--line:#3a4460}
+html{scroll-padding-top:env(safe-area-inset-top,0px)}
+*{box-sizing:border-box;-webkit-user-select:none;user-select:none;-webkit-tap-highlight-color:transparent}
+input{-webkit-user-select:text;user-select:text}
+body{margin:0;background:var(--bg);color:var(--text);font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif}
+.wrap{max-width:900px;margin:0 auto;padding:10px}
+h1,h2{margin:4px 0 8px;text-align:center}h1{font-size:1.5rem}h2{font-size:1.15rem}
+.hide{display:none!important}
+button{touch-action:manipulation;font:inherit;font-weight:600;padding:10px 16px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);cursor:pointer}
+button:disabled{opacity:.4;cursor:not-allowed}
+button.pri{background:var(--p);color:#fff;border-color:var(--p)}button.use{background:var(--ok);color:#06210f;border-color:var(--ok)}button.take{background:var(--b);color:#fff;border-color:var(--b)}
+.menu{display:grid;gap:10px;max-width:360px;margin:14px auto}.menu button{font-size:1.05rem;padding:14px}
+.top{display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:8px}
+.box{background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:12px;margin:8px auto;max-width:560px;font-size:.88rem;line-height:1.5}
+input{font:inherit;padding:9px;border-radius:8px;border:1px solid var(--line);background:var(--card);color:var(--text);width:100%;margin:4px 0}
+.row{display:flex;gap:8px;flex-wrap:wrap;justify-content:center;margin:8px 0}
+.grid{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;max-width:560px;margin:0 auto}
+.card{aspect-ratio:1;background:var(--card);border:2px solid var(--line);border-radius:10px;padding:4px;display:flex;flex-direction:column;text-align:center;position:relative;overflow:hidden;transition:transform .15s,opacity .3s;touch-action:manipulation}
+.card.mine{border-color:var(--p)}.card.foe{border-color:var(--b)}
+.card .nm{font-size:clamp(.55rem,2.3vw,.8rem);font-weight:700;line-height:1.1;min-height:2.2em;display:flex;align-items:center;justify-content:center}
+.card hr{border:0;border-top:1px solid var(--line);margin:2px 0;width:100%}
+.card .em{flex:1;display:flex;align-items:center;justify-content:center;font-size:clamp(1.4rem,7vw,2.6rem);min-height:0}
+.card .st{font-size:clamp(.55rem,2.3vw,.78rem);font-weight:600}
+.card .sk{font-size:clamp(.42rem,1.7vw,.6rem);color:var(--warn);min-height:1.5em;line-height:1.2}
+.card.sel{transform:translateY(-4px) scale(1.04);box-shadow:0 0 0 3px var(--warn)}
+.card.tgt{box-shadow:0 0 0 3px var(--b);transform:scale(1.04)}
+.card.can,.card.pick{cursor:pointer}
+.card.dead{opacity:.22;filter:grayscale(1);transform:scale(.9)}
+.card.halo{border-color:var(--ok);animation:halo 1.6s ease-in-out infinite}
+@keyframes halo{0%,100%{filter:drop-shadow(0 0 4px #4cd689)}50%{filter:drop-shadow(0 0 13px #4cd689)}}
+.card.fire{animation:fire .45s ease-in-out infinite alternate}
+.card.fire::after{content:"🔥";position:absolute;top:1px;right:3px;font-size:1rem}
+@keyframes fire{from{filter:drop-shadow(0 0 3px #ff7a00)}to{filter:drop-shadow(0 -4px 11px #ffb000)}}
+.card.hit{animation:shake .35s}
+@keyframes shake{25%{transform:translateX(-5px)}75%{transform:translateX(5px)}}
+.card.jump{animation:jump .45s ease-out;z-index:2}
+@keyframes jump{0%,100%{transform:translateY(0)}30%{transform:translateY(-16px)}55%{transform:translateY(0)}75%{transform:translateY(-7px)}}
+.card.dying{animation:dying .9s ease-in forwards;z-index:2}
+@keyframes dying{0%{opacity:1;transform:scale(1)}15%{opacity:.2;transform:scale(1.06) rotate(-3deg)}30%{opacity:1;filter:brightness(1.6) sepia(1) hue-rotate(-50deg) saturate(4);transform:scale(1.06) rotate(3deg)}45%{opacity:.25}60%{opacity:1;transform:scale(1) rotate(0)}100%{opacity:.22;filter:grayscale(1);transform:scale(.9) rotate(-8deg)}}
+.rar{font-size:.6rem;font-weight:700}
+.shop{display:flex;gap:10px;overflow-x:auto;padding:8px 2px;max-width:100%}
+.item{flex:0 0 150px;text-align:center;font-size:.8rem}.item .card{margin-bottom:6px}.item button{width:100%;padding:7px}
+.tabs{display:flex;gap:6px;justify-content:center;flex-wrap:wrap}.tabs button.on{background:var(--p);color:#fff}
+.side{display:flex;justify-content:space-between;font-weight:600;font-size:.85rem;margin:6px auto;max-width:560px}
+.panel{max-width:560px;margin:10px auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;padding:10px;text-align:center}
+#msg{font-weight:700;font-size:.9rem;margin-bottom:6px}
+.tbar{height:8px;background:var(--card);border-radius:5px;overflow:hidden;margin:6px 0}.tbar i{display:block;height:100%;width:100%;background:var(--warn);transition:width 1s linear}
+#tnum{font-size:.8rem;color:var(--muted);min-height:1.2em}
+#btns{display:flex;gap:8px;justify-content:center;flex-wrap:wrap;margin-top:8px}
+#log{max-width:560px;margin:0 auto;background:var(--panel);border:1px solid var(--line);border-radius:10px;height:170px;overflow-y:auto;padding:8px 10px;font-size:.8rem;line-height:1.5}
+#log div{border-bottom:1px dashed var(--line);padding:2px 0}#log .b{color:var(--b)}#log .p{color:var(--p)}#log .s{color:var(--muted)}
+#end{position:fixed;inset:0;background:rgba(0,0,0,.75);display:none;align-items:center;justify-content:center;z-index:9}
+#end .bx{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:26px 32px;text-align:center}#end h2{font-size:2rem}
+#spin{position:fixed;inset:0;background:rgba(0,0,0,.78);display:none;align-items:center;justify-content:center;z-index:10}
+#spin .bx{background:var(--panel);border:2px solid var(--line);border-radius:14px;padding:22px 18px;text-align:center}
+.reel{position:relative;overflow:hidden;width:min(88vw,520px);height:84px;border:2px solid var(--line);border-radius:10px;background:var(--card);margin:12px auto}
+.reel::after{content:"";position:absolute;top:0;bottom:0;left:50%;width:4px;background:var(--warn);transform:translateX(-50%);z-index:2;box-shadow:0 0 10px var(--warn)}
+#strip{display:flex;height:100%;will-change:transform}
+.ri{flex:0 0 84px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:1rem;border-right:1px solid var(--line)}
+.r20{color:#9aa4b8}.r50{color:#4cd689}.r100{color:#4da3ff}.r250{color:#b06bff}.r300{color:#ff9d3c}.r500{color:#ffd13c}
+table{border-collapse:collapse;width:100%}td,th{border-bottom:1px solid var(--line);padding:3px 6px;text-align:left}
+</style>
+</head>
+<body><div class="wrap">
+
+<div class="scr hide" id="s-acct"><h1>🤖 Robot Game</h1><div class="box"><b>Conectar / criar conta</b><input id="an" placeholder="Seu nome" maxlength="20"><input id="ae" placeholder="Seu e-mail" type="email"><input id="ap" placeholder="Senha (opcional)" type="password"><div class="row"><button type="button" class="pri" data-a="create">Entrar</button></div><div id="aerr" style="color:var(--b)"></div></div></div>
+
+<div class="scr hide" id="s-login"><h1>🤖 Robot Game</h1><div class="box"><b>Bem-vindo de volta! Digite sua senha.</b><input id="lp" type="password" placeholder="Sua senha"><div class="row"><button type="button" class="pri" data-a="login">Entrar</button></div><div id="lerr" style="color:var(--b)"></div></div></div>
+
+<div class="scr hide" id="s-home"><div class="top"><button type="button" data-go="prof" id="pbtn"></button><span id="coins" style="font-weight:700"></span></div><h1>🤖 Robot Game</h1>
+<div class="menu"><button type="button" class="pri" data-go="play">▶️ Play</button><button type="button" data-go="mp">🌐 Multiplayer</button><button type="button" data-go="shop">🛒 Loja</button><button type="button" data-go="roster">🧩 Montar Elenco</button><button type="button" data-go="news">📰 O que há de novo</button><button type="button" id="daily" data-a="daily"></button></div></div>
+
+<div class="scr hide" id="s-mp"><div class="top"><button type="button" data-go="home">← Voltar</button><b>🌐 Multiplayer</b></div><div class="box" id="mp-info"></div><div class="row"><button type="button" class="pri" data-a="mpcreate">🏠 Criar Sala de Batalha</button></div><div class="box"><b>Entrar com código ou link</b><input id="mp-code" placeholder="Código ou link da sala"><div class="row"><button type="button" data-a="mpjoin">Entrar na sala</button></div></div><div class="box hide" id="mp-room"></div></div>
+
+<div class="scr hide" id="s-play"><div class="top"><button type="button" data-go="home">← Voltar</button><b id="pl-t"></b></div><h2>Seu elenco ativo</h2><div class="grid" id="pl-g"></div><div class="row"><button type="button" class="pri" data-a="start">⚔️ Começar partida</button></div><div class="box">Vitória: +50 moedas · Derrota: +25 moedas. O Bot sorteia 6 robôs entre todos os existentes.</div></div>
+
+<div class="scr hide" id="s-shop"><div class="top"><button type="button" data-go="home">← Voltar</button><b id="sh-c"></b></div><h2>Loja</h2><div class="shop" id="sh-l"></div></div>
+
+<div class="scr hide" id="s-roster"><div class="top"><button type="button" data-go="home">← Voltar</button><b>Montar Elenco</b></div><div class="tabs" id="ro-t"></div><h2>Elenco (toque em um robô)</h2><div class="grid" id="ro-l"></div><div class="row"><button type="button" class="pri" id="ro-b" data-a="swap">🔁 Substituir</button></div><h2>Seus outros robôs</h2><div class="grid" id="ro-o"></div></div>
+
+<div class="scr hide" id="s-news"><div class="top"><button type="button" data-go="home">← Voltar</button><b>O que há de novo</b></div><div class="box" id="news"></div></div>
+
+<div class="scr hide" id="s-prof"><div class="top"><button type="button" data-go="home">← Voltar</button><b>Perfil</b></div><div class="box" id="prof"></div></div>
+
+<div class="scr hide" id="s-game"><h2>🤖 Robot Game</h2><div class="box" id="start" style="font-size:.8rem;text-align:center"></div>
+<div class="side"><span style="color:var(--b)" id="oppl">Bot</span><span id="cb"></span></div><div class="grid" id="foe"></div>
+<div class="panel"><div id="msg"></div><div class="tbar"><i id="tfill"></i></div><div id="tnum"></div><div id="btns"></div></div>
+<div class="grid" id="mine"></div><div class="side"><span style="color:var(--p)">Você</span><span id="cp"></span></div><div id="log"></div></div>
+</div>
+<div id="spin"><div class="bx"><h2>🎁 Recompensa diária</h2><div class="reel" id="reel"><div id="strip"></div></div><p id="sres"></p><div class="row"><button type="button" class="pri hide" id="sclose" data-a="spinclose">Coletar</button></div></div></div>
+<div id="end"><div class="bx"><h2 id="endt"></h2><p id="endm"></p><div class="row"><button type="button" class="pri" id="again2" data-a="start">Jogar novamente</button><button type="button" data-go="home">Menu</button></div></div></div>
+
+<script>
+const $=id=>document.getElementById(id),sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const RAR=["Inicial","Comum","Incomum","Épico","Mítico","Lendário"],RC=["#9aa4b8","#9aa4b8","#4cd689","#b06bff","#ff9d3c","#ffd13c"];
+const D={};[
+["namorada","Robô Namorada",40,35,0,0,""],["ninjav","Robô Ninja Vermelho",55,30,0,0,"d"],["normal","Robô Normal",35,35,0,0,""],["sarah","Robô Sarah",40,20,0,0,""],["canhao","Robô Canhão",60,34,0,0,""],["lutador","Robô Lutador",40,35,0,0,""],
+["ninjaa","Robô Ninja Azul",45,32,0,0,"d"],["namorado","Robô Namorado",38,36,0,0,""],["gato","Robô Gato",35,20,0,0,"r"],["jiu","Robô Jiu-Jitsu",42,34,0,0,""],["goleiro","Robô Goleiro",20,70,0,0,""],
+["ninjaverde","Robô Ninja Verde",35,35,4,800,"d"],["feroz","Robô Feroz",60,25,3,500,"b"],["artilheiro","Robô Artilheiro",65,15,1,100,"d"],["refri","Robô Refrigerador",10,50,2,200,"F"],["roxo","Robô Ninja Roxo",15,60,5,1000,"L"],["macaco","Robô Macaco",30,25,3,500,"B"],["soldado","Robô Soldado",45,20,3,500,"T"],["arqueiro","Robô Arqueiro",30,30,2,200,""],["espada","Robô Espadachim",45,25,4,800,"P"],["ima","Robô Ímã",23,45,5,1250,"m"],["fogo","Robô Fogo",50,10,2,200,"f"],["agua","Robô Água",10,80,1,100,"w"]
+].forEach(r=>D[r[0]]={id:r[0],name:r[1],atk:r[2],def:r[3],rar:r[4],price:r[5],fl:r[6]});
+const START=["namorada","ninjav","normal","sarah","canhao","lutador"],BOTSTART=["ninjaa","namorado","gato","jiu","goleiro"],SHOP=Object.values(D).filter(d=>d.price>0);
+const mk=id=>{const d=D[id],f=d.fl,h=c=>f.includes(c)?1:0;return{id,name:d.name,atk:d.atk,def:d.def,base:d.def,baseAtk:d.atk,dodge:h("d"),block:h("b"),revive:h("r"),magnet:h("m"),fire:h("f"),water:h("w"),layers:h("L"),banana:h("B"),turret:f.includes("T")?20:0,pierce:h("P"),fridge:h("F"),burn:0,armed:false,dead:false,revived:false}};
+const tags=r=>[r.dodge>0&&"🌀 Desviar",r.block>0&&"🧱 Bloquear",r.magnet>0&&(r.armed?"🧲 Repelir (pronto)":"🧲 Repelir"),r.revive>0&&"♻️ Reviver",r.fire&&"🔥 Fogo",r.water&&"💧 Anti-fogo",r.banana>0&&"🍌 Banana",r.turret>0&&"🔫 Torreta "+r.turret,r.pierce&&"🗡️ Perfurar",r.layers&&"🟣 Camadas",r.fridge&&"❄️ Bônus",r.burn>0&&"🔥 queimando"].filter(Boolean).join(" · ");
+
+/* ---------- salvamento ---------- */
+const KEY="robotgame_v2";let P=null;
+try{P=JSON.parse(localStorage.getItem(KEY))}catch(e){P=null}
+const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(P))}catch(e){}};
+const today=()=>new Date().toLocaleDateString("sv");
+const REW=[[20,60],[50,16],[100,11],[250,7],[300,4],[500,2]];
+const draw=()=>{let r=Math.random()*100;for(const[v,w]of REW){if((r-=w)<0)return v}return 20};
+let spinning=false;
+async function dailySpin(){
+  if(spinning||P.daily===today())return;spinning=true;
+  const win=draw(),W=84,IDX=34,items=Array.from({length:40},(_,i)=>i===IDX?win:draw());
+  P.daily=today();P.coins+=win;save();
+  const st=$("strip");st.style.transition="none";st.style.transform="translateX(0)";
+  st.innerHTML=items.map(v=>`<div class="ri r${v}">🪙 ${v}</div>`).join("");
+  $("spin").style.display="flex";$("sres").textContent="Sorteando…";$("sclose").classList.add("hide");
+  await sleep(60);
+  const off=IDX*W+W/2-$("reel").clientWidth/2+(Math.random()-.5)*W*.6;
+  st.style.transition="transform 3s cubic-bezier(.1,.6,.15,1)";st.style.transform=`translateX(-${off}px)`;
+  await sleep(3100);
+  $("sres").innerHTML=`🎉 Você ganhou <b>${win} moedas</b>!`;$("sclose").classList.remove("hide");spinning=false}
+let RS={slot:0,a:null,b:null},G=null,tInt=null,turnRes=null;
+let unlocked=!(P&&P.pw);
+if(P){BOTSTART.forEach(i=>{if(!P.owned.includes(i))P.owned.push(i)});P.mw=P.mw||0;P.ml=P.ml||0;save()}
+async function hp(s){try{const b=await crypto.subtle.digest("SHA-256",new TextEncoder().encode("rg:"+s));return[...new Uint8Array(b)].map(x=>x.toString(16).padStart(2,"0")).join("")}catch(e){let h=5381;for(const c of s)h=(h*33^c.charCodeAt(0))>>>0;return"f"+h}}
+
+/* ---------- navegação ---------- */
+function show(id){
+  if(!P&&id!=="acct")id="acct";else if(P&&P.pw&&!unlocked&&id!=="login")id="login";
+  document.querySelectorAll(".scr").forEach(e=>e.classList.add("hide"));$("s-"+id).classList.remove("hide");
+  ({home:rHome,play:rPlay,shop:rShop,roster:rRoster,news:rNews,prof:rProf,mp:rMP}[id]||(()=>{}))();
+}
+function cs(id,cls="",extra=""){const r=mk(id),d=D[id];return `<div class="card ${cls}" ${extra}><div class="nm">${r.name}</div><hr><div class="em">🤖</div><hr><div class="st">⚔️ ${r.atk} &nbsp; 🛡️ ${r.def}</div><div class="sk"><span class="rar" style="color:${RC[d.rar]}">${RAR[d.rar]}</span> ${tags(r)}</div></div>`}
+function rHome(){$("pbtn").textContent="👤 "+P.name;$("coins").textContent="🪙 "+P.coins;const d=$("daily");d.disabled=P.daily===today();d.textContent=d.disabled?"🎁 Recompensa diária (já coletada hoje)":"🎁 Recompensa diária (sorteio)"}
+function rPlay(){$("pl-t").textContent="Elenco "+(P.active+1);$("pl-g").innerHTML=P.rosters[P.active].map(id=>cs(id,"mine")).join("")}
+function rShop(){$("sh-c").textContent="🪙 "+P.coins;$("sh-l").innerHTML=SHOP.map(d=>{const own=P.owned.includes(d.id),promo=d.id==="roxo";
+  return `<div class="item">${cs(d.id)}<div>${promo?"<s>1250</s> ":""}<b>🪙 ${d.price}</b>${promo?"<br><small>Promoção de primeiro lendário</small>":""}</div><button type="button" data-a="buy" data-id="${d.id}" ${own||P.coins<d.price?"disabled":""}>${own?"Comprado":"Comprar"}</button></div>`}).join("")}
+function rRoster(){RS.slot=P.active;const L=P.rosters[RS.slot];
+  $("ro-t").innerHTML=[0,1,2,3,4].map(i=>`<button type="button" class="${i===RS.slot?"on":""}" data-a="slot" data-i="${i}">Elenco ${i+1}</button>`).join("");
+  $("ro-l").innerHTML=L.map((id,i)=>cs(id,"mine pick"+(RS.a===i?" sel":""),`data-a="pa" data-i="${i}"`)).join("");
+  $("ro-o").innerHTML=P.owned.filter(id=>!L.includes(id)).map(id=>cs(id,"pick"+(RS.b===id?" sel":""),`data-a="pb" data-id="${id}"`)).join("")||"<div class='box'>Nenhum outro robô. Compre na Loja!</div>";
+  $("ro-b").disabled=RS.a===null||RS.b===null}
+function rNews(){$("news").innerHTML=`<b>Preços:</b> Comum 100 · Incomum 200 · Épico 500 · Mítico 800 · Lendário 1250 (Robô Ninja Roxo: <s>1250</s> <b>1000</b>, promoção de primeiro lendário).<br><br>
+<b>Menus:</b> Play, Multiplayer, Loja, Montar Elenco e O que há de novo, todos com Voltar; conta com nome e e-mail; Perfil com Win Rate (o Bot não tem); mudar e-mail e apagar conta; recompensa diária.<br><br>
+<b>Economia:</b> comprar remove as moedas do preço; o Bot sorteia 6 robôs entre todos; vitória +50 moedas e derrota +25.<br><br>
+<b>Montar Elenco:</b> 5 slots; toque em um robô do elenco, depois em outro e em “Substituir”.<br><br><b>12 novos robôs:</b><table>${SHOP.map(d=>`<tr><td>${d.name}</td><td>${d.atk}/${d.def}</td><td style="color:${RC[d.rar]}">${RAR[d.rar]}</td><td>${d.price}</td><td>${tags(mk(d.id))}</td></tr>`).join("")}</table><br>
+<small>Desviar evita 1 ataque · Bloquear −70% · Refrigerador: último a cair dá +15 moedas · Ninja Roxo: cada camada de 10 DEF perdida dá +5 ATK (1 camada por golpe) · Macaco: banana cura 10 num aliado ou 5 em si · Soldado: ataques acertam a Torreta (20) antes · Espadachim: ignora torreta e camadas · Ímã: repele o ataque de volta com −30% · Fogo: queima 2 rodadas (5 de dano); desviar evita a chama, bloquear não · Água: imune a fogo.</small>`}
+function rProf(){const t=P.w+P.l,tm=(P.mw||0)+(P.ml||0);$("prof").innerHTML=`<b>${P.name}</b><br>${P.email}<br>🪙 ${P.coins} moedas<br><hr><b>🤖 Modo Solo (contra Bot)</b><br>Vitórias vs. Bot: ${P.w} · Derrotas vs. Bot: ${P.l}<br>Win Rate vs. Bot: ${t?Math.round(P.w/t*100):0}%<hr><b>🌐 Modo Multiplayer (contra jogadores)</b><br>Vitórias Multiplayer: ${P.mw||0} · Derrotas Multiplayer: ${P.ml||0}<br>Win Rate Multiplayer: ${tm?Math.round((P.mw||0)/tm*100):0}%<hr><b>Mudar nome</b><input id="nn" placeholder="Novo nome" maxlength="20"><div class="row"><button type="button" data-a="name">Salvar nome</button></div><div id="nnm" style="color:var(--ok)"></div><hr><b>Mudar e-mail</b><input id="ne" placeholder="Novo e-mail" type="email"><div class="row"><button type="button" data-a="email">Salvar e-mail</button></div><hr><small style="color:var(--muted)">Código de criador</small><input id="cc" placeholder="Código" type="password"><div class="row"><button type="button" data-a="cc">Aplicar</button></div><div id="ccm" style="color:var(--ok)"></div><hr><b>Senha</b>${P.pw?'<input id="cp0" type="password" placeholder="Senha atual">':""}<input id="np" type="password" placeholder="${P.pw?"Nova senha (vazio = remover)":"Definir senha"}"><div class="row"><button type="button" data-a="setpw">Salvar senha</button>${P.pw?'<button type="button" data-a="logout">Sair</button>':""}</div><div id="pwerr" style="color:var(--warn)"></div><hr><div class="row"><button type="button" class="take" data-a="del">🗑️ Apagar conta</button></div><div id="delc" class="hide"><b>Tem certeza? Isso apaga tudo.</b><div class="row"><button type="button" class="take" data-a="del2">Confirmar</button><button type="button" data-a="del0">Cancelar</button></div></div>`}
+
+/* ---------- ações dos menus ---------- */
+document.addEventListener("click",async e=>{
+  const go=e.target.closest("[data-go]");if(go){$("end").style.display="none";if(G)stopTimer();if(mpS&&!(G&&!G.over)){mpS.unsubs.forEach(u=>u&&u());mpS=null}return show(go.dataset.go)}
+  const a=e.target.closest("[data-a]");
+  if(a&&!a.disabled){const k=a.dataset.a,i=+a.dataset.i,id=a.dataset.id;
+    if(k==="create"){const n=$("an").value.trim(),m=$("ae").value.trim();if(!n||!m.includes("@")){$("aerr").textContent="Informe um nome e um e-mail válido.";return}
+      const pw=$("ap").value;P={name:n,email:m,pw:pw?await hp(pw):"",coins:0,w:0,l:0,mw:0,ml:0,owned:START.concat(BOTSTART),rosters:[0,1,2,3,4].map(()=>START.slice()),active:0,daily:""};unlocked=true;save();afterEnter()}
+    else if(k==="daily")dailySpin();
+    else if(k==="spinclose"){$("spin").style.display="none";rHome()}
+    else if(k==="buy"){const d=D[id];if(!P.owned.includes(id)&&P.coins>=d.price){P.coins-=d.price;P.owned.push(id);save();rShop()}}
+    else if(k==="slot"){P.active=i;RS.a=RS.b=null;save();rRoster()}
+    else if(k==="pa"){RS.a=RS.a===i?null:i;rRoster()}
+    else if(k==="pb"){RS.b=RS.b===id?null:id;rRoster()}
+    else if(k==="swap"&&RS.a!==null&&RS.b){P.rosters[RS.slot][RS.a]=RS.b;RS.a=RS.b=null;save();rRoster()}
+    else if(k==="name"){const v=$("nn").value.trim();if(v){P.name=v;save();rProf();$("nnm").textContent="Nome alterado!"}else $("nnm").textContent="Digite um nome."}
+    else if(k==="cc"){const v=$("cc").value;if(v==="criador100k"){P.coins=100000;save();rProf();$("ccm").textContent="Saldo definido: 100000 moedas."}else if(v==="criador0"){P.coins=0;save();rProf();$("ccm").textContent="Moedas removidas: saldo 0."}else $("ccm").textContent="Código inválido."}
+    else if(k==="email"){const v=$("ne").value.trim();if(v.includes("@")){P.email=v;save();rProf()}}
+    else if(k==="login"){if(await hp($("lp").value)===P.pw){unlocked=true;$("lp").value="";$("lerr").textContent="";afterEnter()}else $("lerr").textContent="Senha incorreta."}
+    else if(k==="setpw"){const cur=$("cp0")?$("cp0").value:"",nw=$("np").value;if(P.pw&&await hp(cur)!==P.pw){$("pwerr").textContent="Senha atual incorreta.";return}P.pw=nw?await hp(nw):"";unlocked=true;save();rProf();$("pwerr").textContent=nw?"Senha salva!":"Senha removida."}
+    else if(k==="logout"){unlocked=false;show("login")}
+    else if(k==="del")$("delc").classList.remove("hide");
+    else if(k==="del0")$("delc").classList.add("hide");
+    else if(k==="del2"){try{localStorage.removeItem(KEY)}catch(x){}P=null;show("acct")}
+    else if(k==="mpcreate")mpCreate();
+    else if(k==="mpjoin")mpJoin($("mp-code").value);
+    else if(k==="mpcopy")mpCopy($("mp-link").value);
+    else if(k==="mpcopyc")mpCopy(mpCode);
+    else if(k==="start"){MPX=null;$("end").style.display="none";startGame()}
+    return}
+  const c=e.target.closest("#s-game .card");
+  if(c&&G&&G.mode==="turn"){const i=+c.dataset.i;
+    if(c.dataset.s==="p"&&!G.p[i].dead){G.sel=G.sel===i?null:i;G.jump=G.sel===null?null:G.p[i]}
+    else if(c.dataset.s==="b"&&!G.b[i].dead){G.tgt=G.tgt===i?null:i;G.jump=null}
+    render();G.jump=null}
+});
+
+/* ---------- cronômetro e botões ---------- */
+function stopTimer(){clearInterval(tInt);tInt=null;$("tfill").style.transition="none";$("tfill").style.width="0%";$("tnum").textContent=""}
+function startTimer(fn){stopTimer();let left=10;const f=$("tfill");f.style.transition="none";f.style.width="100%";requestAnimationFrame(()=>{f.style.transition="width 1s linear";f.style.width="90%"});$("tnum").textContent="⏱️ 10s";
+  tInt=setInterval(()=>{left--;$("tnum").textContent="⏱️ "+left+"s";f.style.width=left*10+"%";if(left<=0){stopTimer();fn()}},1000)}
+function setBtns(L){const c=$("btns");c.innerHTML="";L.forEach(b=>{const e=document.createElement("button");e.type="button";e.className=b.c||"";e.textContent=b.t;e.disabled=!!b.dis;e.onclick=()=>{if(e.dataset.u)return;e.dataset.u=1;b.fn()};c.appendChild(e)})}
+function setMode(m,msg){G.mode=m;$("msg").textContent=msg||"";render()}
+const log=(t,c="")=>{const d=document.createElement("div");d.className=c;d.innerHTML=t;$("log").prepend(d)};
+const alive=s=>G[s].filter(r=>!r.dead),owner=r=>G.p.includes(r)?"p":"b";
+const lay=r=>{if(r.layers)r.atk=r.baseAtk+5*Math.floor((r.base-Math.max(r.def,0))/10)};
+
+/* ---------- render do jogo ---------- */
+function cardHtml(r,side,i){
+  const mine=side==="p";let c="card "+(mine?"mine":"foe");
+  if(G.dying===r)c+=" dying";else if(r.dead)c+=" dead";
+  if(r.revived&&!r.dead)c+=" halo";if(r.burn>0&&!r.dead)c+=" fire";
+  if(mine&&G.sel===i)c+=" sel";if(!mine&&G.tgt===i)c+=" tgt";if(G.mode==="turn"&&!r.dead)c+=" can";
+  if(G.dying!==r){if(G.jump===r)c+=" jump";else if(G.flash===r)c+=" hit"}
+  const lost=r.layers?Math.floor((r.base-r.def)/10):0,st=r.layers&&!r.dead&&G.dying!==r&&!r.revived&&!r.burn?` style="filter:drop-shadow(0 0 ${3+lost*4}px #a855f7);border-color:#a855f7"`:"";
+  return `<div class="${c}" data-s="${side}" data-i="${i}"${st}><div class="nm">${r.name}</div><hr><div class="em">🤖</div><hr><div class="st">⚔️ ${r.atk} &nbsp; 🛡️ ${r.def}</div><div class="sk">${r.dead?"Derrotado":tags(r)}</div></div>`}
+function render(){
+  $("foe").innerHTML=G.b.map((r,i)=>cardHtml(r,"b",i)).join("");$("mine").innerHTML=G.p.map((r,i)=>cardHtml(r,"p",i)).join("");
+  $("cb").textContent=`Robôs em jogo: ${alive("b").length}/6`;$("cp").textContent=`Robôs em jogo: ${alive("p").length}/6`;
+  if(G.mode==="turn"){const s=G.sel!==null?G.p[G.sel]:null;
+    $("msg").textContent=`Atacante: ${s?s.name:"— escolha um robô seu"}  →  Alvo: ${G.tgt!==null?G.b[G.tgt].name:"— escolha um inimigo"}`;
+    const L=[{t:"⚔️ Atacar",c:"pri",dis:G.sel===null||G.tgt===null,fn:()=>fin({k:"atk"})}];
+    if(s&&s.banana>0){L.push({t:"🍌 Banana em si (+5)",fn:()=>fin({k:"bs"})},{t:"🍌 Banana no aliado (+10)",fn:()=>fin({k:"ba"})})}
+    if(s&&s.magnet>0&&!s.armed)L.push({t:"🧲 Repelir",c:"use",fn:()=>fin({k:"rp"})});
+    setBtns(L)}
+  else if(G.mode==="wait")setBtns([])}
+function fin(a){if(!turnRes)return;stopTimer();const r=turnRes;turnRes=null;setBtns([]);r(a)}
+async function hop(r){G.jump=r;render();await sleep(480);G.jump=null}
+
+/* ---------- partida ---------- */
+function startGame(){
+  const ids=Object.keys(D),pool=ids.filter(i=>i!=="normal"||true).sort(()=>Math.random()-.5);
+  G={p:P.rosters[P.active].map(mk),b:(MPX?MPX.roster:pool.slice(0,6)).map(mk),mode:"wait",sel:null,tgt:null,over:false,bonus:0,mp:MPX?MPX.mode:null,oppName:MPX?MPX.name:"Bot"};
+  show("game");$("log").innerHTML="";$("oppl").textContent=MPX?MPX.name:"Bot";
+  const avg=l=>l.reduce((s,r)=>s+(r.atk+r.def)/2,0),ap=avg(G.p),ab=avg(G.b),first=ap>ab||(ap===ab&&(!MPX||MPX.host))?"p":"b",f=n=>(Math.round(n*10)/10).toString().replace(".",",");
+  $("start").innerHTML=`Quem começa? Soma de (ATK+DEF)/2 — <b style="color:var(--p)">Você: ${f(ap)}</b> × <b style="color:var(--b)">Bot: ${f(ab)}</b> → começa <b>${first==="p"?"você":"o Bot"}</b>${ap===ab?" (empate favorece o Jogador)":""}.`;
+  log(`Partida iniciada. ${first==="p"?"Você começa!":"O Bot começa!"}`,"s");setMode("wait","");loop(first,G)}
+async function loop(side,me){await sleep(500);
+  while(G===me&&!G.over){await burnTick(side);if(checkEnd())return;
+    if(side==="p")await playerTurn();else await botTurn();
+    if(G!==me||checkEnd())return;await sleep(800);side=side==="p"?"b":"p"}}
+function checkEnd(){const w=G.forced||(!alive("b").length?"p":!alive("p").length?"b":null);if(!w)return false;if(G.over)return true;
+  G.over=true;stopTimer();setMode("wait","Fim de jogo");const gain=G.mp==="sim"?0:(w==="p"?50:25)+G.bonus;P.coins+=gain;if(G.mp==="net")w==="p"?P.mw++:P.ml++;else if(!G.mp)w==="p"?P.w++:P.l++;save();if(G.mp==="net")syncStats();$("again2").classList.toggle("hide",G.mp==="net");
+  $("endt").textContent=w==="p"?"🏆 Vitória!":"💀 Derrota";$("endm").textContent=G.mp==="sim"?"Modo teste: sem moedas nem estatísticas.":`+${gain} moedas (saldo: ${P.coins})`;$("end").style.display="flex";return true}
+
+async function burnTick(side){for(const r of alive(side)){if(r.burn>0&&!r.water){r.burn--;log(`🔥 ${r.name} queima: 5 de dano.`,"s");await hurt(r,5,true,"s")}}}
+
+async function playerTurn(){
+  G.sel=G.tgt=null;setMode("turn");
+  const a=await new Promise(res=>{turnRes=res;startTimer(()=>fin({k:"auto"}))});setMode("wait","");
+  if(a.k==="rp"){mpSend({t:"rp",sel:G.sel});return arm("p",G.p[G.sel])}
+  if(a.k==="bs"||a.k==="ba"){mpSend({t:a.k,sel:G.sel});return banana("p",G.p[G.sel],a.k==="bs")}
+  if(a.k==="auto"){if(G.sel===null||G.p[G.sel].dead)G.sel=G.p.indexOf(alive("p").reduce((x,r)=>r.atk>x.atk?r:x));
+    if(G.tgt===null||G.b[G.tgt].dead)G.tgt=G.b.indexOf(alive("b").reduce((x,r)=>(r.dodge?1e3:0)+r.def<(x.dodge?1e3:0)+x.def?r:x));
+    log("⏱️ Tempo esgotado: ataque padrão executado automaticamente.","s")}
+  mpSend({t:"atk",sel:G.sel,tgt:G.tgt});await resolveAttack("p",G.p[G.sel],G.b[G.tgt])}
+async function botTurn(){if(G.mp==="net")return oppTurn();setMode("wait","Vez do Bot…");await sleep(1000);
+  const plan=botPlan();
+  if(plan.k==="banana")return banana("b",plan.m,plan.self);
+  if(plan.k==="arm")return arm("b",plan.m);
+  return resolveAttack("b",plan.att,plan.def)}
+  
+  
+  
+  
+/* ===================== MULTIPLAYER =====================
+   Configuração do servidor online (tempo real):
+   provider: "auto" = usa o banco compartilhado do Claude (db) se existir, senão modo teste local
+             "supabase" = usa Supabase REST (preencha supabaseUrl e supabaseKey)
+             "local" = sempre modo teste/simulação
+   Supabase: crie a tabela  create table rooms(code text primary key, data jsonb);
+   e libere select/insert/update para a chave anon (RLS). Só funciona se a página for hospedada onde o navegador pode acessar o Supabase. */
+const MP_CONFIG={provider:"auto",supabaseUrl:"",supabaseKey:"",table:"rooms"};
+let T=null,MPX=null,mpS=null,mpCode="",pendingRoom=null;
+const CH="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",genCode=()=>Array.from({length:6},()=>CH[Math.floor(Math.random()*CH.length)]).join("");
+const parseCode=s=>{s=String(s||"").trim();const m=s.match(/sala[=-]([A-Za-z0-9]{4,10})/i)||s.match(/^([A-Za-z0-9]{4,10})$/);return m?m[1].toUpperCase():null};
+const readRoom=()=>{try{const m=(location.search+location.hash).match(/sala[=-]([A-Za-z0-9]{4,10})/i);return m?m[1].toUpperCase():null}catch(e){return null}};
+function afterEnter(){show("home");if(pendingRoom){const c=pendingRoom;pendingRoom=null;show("mp");mpJoin(c)}}
+async function mpInit(){
+  if(T)return T;const p=MP_CONFIG.provider;
+  if((p==="auto"||p==="claude")&&typeof claude!=="undefined"){try{const db=await claude.use("db");if(db){T={name:"Claude (tempo real)",set:(path,o)=>db.doc(path).set(o),get:async path=>{const s=await db.doc(path).get();return s.exists?s.data():null},sub:(path,cb)=>db.doc(path).onSnapshot(s=>cb(s.exists?s.data():null),()=>{})};return T}}catch(e){}}
+  if(p==="supabase"&&MP_CONFIG.supabaseUrl){const K=MP_CONFIG.supabaseKey,H={apikey:K,Authorization:"Bearer "+K,"Content-Type":"application/json"},U=MP_CONFIG.supabaseUrl+"/rest/v1/"+MP_CONFIG.table;
+    T={name:"Supabase",set:(path,o)=>fetch(U,{method:"POST",headers:{...H,Prefer:"resolution=merge-duplicates"},body:JSON.stringify({code:path,data:o})}).then(r=>{if(!r.ok)throw 0}),
+      get:async path=>{const r=await fetch(U+"?code=eq."+encodeURIComponent(path)+"&select=data",{headers:H}),j=await r.json();return j[0]?j[0].data:null},
+      sub:(path,cb)=>{let last="";const t=setInterval(async()=>{try{const d=await T.get(path),s=JSON.stringify(d);if(s!==last){last=s;cb(d)}}catch(e){}},1000);return()=>clearInterval(t)}};return T}
+  T={name:"local",local:true};return T}
+async function rMP(){const t=await mpInit();$("mp-room").classList.add("hide");$("mp-info").textContent=t.local?"🧪 Modo teste local: nenhum servidor conectado. As salas são simuladas (sem moedas e sem estatísticas) para validar a interface. Configure MP_CONFIG no código para jogar online.":"🟢 Conectado: "+t.name+". Envie o código ou o link da sala para seu amigo."}
+function mpMsg(t){const r=$("mp-room");r.classList.remove("hide");r.textContent=t}
+function showRoom(code,msg){mpCode=code;let link="";try{link=location.href.split("#")[0].split("?")[0]+"#sala-"+code}catch(e){}
+  const r=$("mp-room");r.classList.remove("hide");
+  r.innerHTML=`<b>Sala:</b> <span style="font-size:1.6rem;font-weight:800;letter-spacing:3px">${code}</span><input id="mp-link" readonly><div class="row"><button type="button" data-a="mpcopy">📋 Copiar link</button><button type="button" data-a="mpcopyc">📋 Copiar código</button></div><div id="mp-st" style="color:var(--warn)"></div>`;
+  $("mp-link").value=link;$("mp-st").textContent=msg}
+async function mpCopy(v){try{await navigator.clipboard.writeText(v);$("mp-st").textContent="Copiado!"}catch(e){const i=$("mp-link");const old=i.value;i.value=v;i.select();try{document.execCommand("copy");$("mp-st").textContent="Copiado!"}catch(x){$("mp-st").textContent="Selecione e copie manualmente."}i.value=old}}
+const cleanRoster=r=>Array.isArray(r)&&r.length===6&&r.every(i=>typeof i==="string"&&Object.prototype.hasOwnProperty.call(D,i))?r.slice():null;
+function startSim(){MPX={mode:"sim",roster:Object.keys(D).sort(()=>Math.random()-.5).slice(0,6),name:"Jogador Simulado",host:true};startGame()}
+async function mpCreate(){
+  const t=await mpInit(),code=genCode();showRoom(code,"Aguardando um amigo entrar…");
+  if(t.local){await sleep(2500);$("mp-st").textContent="Jogador Simulado entrou (modo teste)!";await sleep(900);return startSim()}
+  mpS={code,host:true,my:[],oppMoves:[],rIdx:0,unsubs:[],myInfo:{},myPath:"rooms/"+code+"/m/h",oppPath:"rooms/"+code+"/m/g",started:false,w:null};
+  try{await t.set("rooms/"+code,{name:P.name,roster:P.rosters[P.active]});await t.set(mpS.myPath,{moves:[]})}catch(e){return showRoom(code,"Erro ao criar a sala no servidor.")}
+  mpS.unsubs.push(t.sub(mpS.oppPath,d=>{if(!d)return;mpS.oppMoves=Array.isArray(d.moves)?d.moves:[];if(!mpS.started&&d.roster){mpS.started=true;mpBegin(d)}else mpPump()}))}
+async function mpJoin(raw){
+  const code=parseCode(raw);if(!code)return mpMsg("Código ou link inválido.");
+  const t=await mpInit();
+  if(t.local){showRoom(code,"Entrando na sala (modo teste)…");await sleep(1200);return startSim()}
+  try{const meta=await t.get("rooms/"+code);if(!meta||!meta.roster)return mpMsg("Sala não encontrada.");
+    mpS={code,host:false,my:[],oppMoves:[],rIdx:0,unsubs:[],myInfo:{name:P.name,roster:P.rosters[P.active]},myPath:"rooms/"+code+"/m/g",oppPath:"rooms/"+code+"/m/h",started:true,w:null};
+    await t.set(mpS.myPath,{...mpS.myInfo,moves:[]});
+    mpS.unsubs.push(t.sub(mpS.oppPath,d=>{if(d){mpS.oppMoves=Array.isArray(d.moves)?d.moves:[];mpPump()}}));
+    mpBegin(meta)}catch(e){mpMsg("Não foi possível entrar na sala.")}}
+function mpBegin(opp){const roster=cleanRoster(opp.roster);if(!roster)return mpMsg("O elenco do oponente é inválido.");
+  MPX={mode:"net",roster,name:String(opp.name||"Jogador").slice(0,20),host:mpS.host};startGame()}
+function mpSend(m){if(!G||G.mp!=="net"||!mpS)return;mpS.my.push({n:mpS.my.length,...m});T.set(mpS.myPath,{...mpS.myInfo,moves:mpS.my}).catch(()=>{})}
+function mpPump(){if(mpS&&mpS.w&&mpS.oppMoves.length>mpS.rIdx){const w=mpS.w;mpS.w=null;clearTimeout(w.t);w.res(mpS.oppMoves[mpS.rIdx++])}}
+function mpRecv(){return new Promise(res=>{mpS.w={res,t:setTimeout(()=>{mpS.w=null;res(null)},40000)};mpPump()})}
+function mpWin(){if(G&&!G.over){G.forced="p";log("🚪 O oponente saiu, parou de responder ou enviou uma jogada inválida: vitória por W.O.","s");checkEnd()}}
+async function oppTurn(){setMode("wait","Vez de "+G.oppName+"…");const m=await mpRecv();if(!m)return mpWin();
+  const i=m.sel,j=m.tgt;if(!Number.isInteger(i)||!G.b[i]||G.b[i].dead)return mpWin();
+  if(m.t==="atk"){if(!Number.isInteger(j)||!G.p[j]||G.p[j].dead)return mpWin();return resolveAttack("b",G.b[i],G.p[j])}
+  if(m.t==="bs"||m.t==="ba"){if(G.b[i].banana<=0)return mpWin();return banana("b",G.b[i],m.t==="bs")}
+  if(m.t==="rp"){if(G.b[i].magnet<=0)return mpWin();return arm("b",G.b[i])}
+  return mpWin()}
+async function syncStats(){try{const u=await claude.use("user"),db=await claude.use("db");if(!u||!db)return;const id=await u.id();await db.doc("data/users/"+id+"/stats").set({w:P.w,l:P.l,mw:P.mw,ml:P.ml,ts:Date.now()})}catch(e){}}
+const burnDoomed=d=>d.burn>0&&!d.water&&d.revive<=0&&d.def<=5*d.burn;
+function botPlan(){
+  const me=alive("b"),foe=alive("p"),thr=Math.max(...foe.map(r=>r.atk)),C=[];
+  me.forEach(att=>foe.forEach(def=>{
+    if(burnDoomed(def)){C.push({k:"atk",att,def,s:-100+att.atk*.01});return}
+    let dmg=att.atk;const wall=def.turret>0&&!att.pierce;
+    if(wall)dmg=Math.min(dmg,def.turret);else if(def.layers&&!att.pierce)dmg=Math.min(dmg,def.def%10||10);
+    let pass=1;if(def.dodge>0)pass*=.4;if(def.block>0)pass*=.75;if(def.magnet>0)pass*=.5;if(def.armed&&def.magnet>0)pass=0;
+    let s=Math.min(dmg,wall?dmg:def.def)*pass*(wall?.5:1);
+    const kills=!wall&&dmg>=def.def;
+    if(kills)s+=(30+def.atk*.6)*pass-(def.revive>0?20:0);
+    s+=def.atk*.2*pass;
+    if(att.fire&&!def.water&&def.burn===0&&!kills)s+=14*(def.magnet>0?.5:1)*(def.dodge>0?.4:1);
+    if(def.magnet>0){const back=Math.round(att.atk*.7);if(back>=att.def)s-=45*(def.armed?1:.6);else s-=back*.3}
+    C.push({k:"atk",att,def,s})}));
+  const m=me.find(r=>r.banana>0);
+  if(m){const val=(t,amt)=>{const real=Math.min(amt,t.base-t.def);if(real<=0)return -1;let s=real*1.1;if(t.def<=thr)s+=14;if(t.def<=thr&&t.def+real>thr)s+=18;if(burnDoomed(t)){s+=t.def+real>5*t.burn?20:-30}return s};
+    const ally=me.filter(r=>r!==m).sort((a,b)=>a.def/a.base-b.def/b.base)[0];
+    C.push({k:"banana",m,self:true,s:val(m,5)});if(ally)C.push({k:"banana",m,self:false,s:val(ally,10)})}
+  const im=me.find(r=>r.magnet>0&&!r.armed);
+  if(im)C.push({k:"arm",m:im,s:thr*.49+4-(burnDoomed(im)?20:0)});
+  C.forEach(c=>c.s+=Math.random()*3);
+  return C.reduce((a,c)=>c.s>a.s?c:a)}
+function botReact(opts,def,att){
+  const has=k=>opts.some(o=>o.k===k);
+  if(has("revive"))return"revive";
+  if(burnDoomed(def))return"take";
+  const dmg=att.atk,wall=def.turret>0&&!att.pierce;
+  if(wall&&dmg<def.turret)return"take";
+  const kills=!wall&&dmg>=def.def,back=Math.round(att.atk*.7);
+  if(has("magnet")&&(back>=att.def||kills||dmg>=def.def*.4))return"magnet";
+  if(has("dodge")&&(kills||dmg>=def.def*.4||(att.fire&&!def.water)))return"dodge";
+  if(has("block")&&(kills||dmg>=def.def*.5)&&Math.ceil(dmg*.3)<def.def)return"block";
+  return"take"}
+async function arm(side,m){m.armed=true;log(`🧲 ${m.name} está preparado para repelir o próximo ataque (devolve com −30%).`,side);await hop(m)}
+async function banana(side,m,self){let t=m,amt=5;
+  if(!self){const c=alive(side).filter(r=>r!==m).sort((a,b)=>a.def/a.base-b.def/b.base)[0];if(c){t=c;amt=10}}
+  m.banana--;const b=t.def;t.def=Math.min(t.base,t.def+amt);lay(t);
+  log(`🍌 ${m.name} usou a banana em ${t===m?"si mesmo":t.name}: DEF ${b} → ${t.def}.`,side);await hop(t)}
+
+async function decide(ds,opts,def,att){const rev=opts[0].k==="revive";
+  if(ds==="b"&&G.mp==="net"){const m=await mpRecv();if(!m){mpWin();return"take"}const k=m.t==="dec"&&opts.some(o=>o.k===m.k)?m.k:"take";log(`🧑 Oponente decidiu: <b>${k==="take"?(rev?"não reviver":"tomar o dano"):opts.find(o=>o.k===k).t.split(" (")[0]}</b> com ${def.name}.`,"b");return k}
+  if(ds==="b"){await sleep(800);const ks=opts.map(o=>o.k);let k="take";
+    k=botReact(opts,def,att);
+    
+    
+    
+    log(`🤖 Bot decidiu: <b>${k==="take"?(rev?"não reviver (deixar sair do jogo)":"tomar o dano"):opts.find(o=>o.k===k).t.replace(/\s*\(.*\)/,"")}</b> com ${def.name}.`,"b");return k}
+  setMode("decide",rev?`${def.name} seria destruído! Reviver ou tomar o dano?`:`${att.name} (ATK ${att.atk}) ataca ${def.name}! Escolha:`);
+  const k=await new Promise(res=>{let done=false;const f=k=>{if(done)return;done=true;stopTimer();setBtns([]);res(k)};
+    setBtns(opts.map(o=>({t:o.t,c:"use",fn:()=>f(o.k)})).concat({t:"💥 Tomar o dano",c:"take",fn:()=>f("take")}));
+    startTimer(()=>{log("⏱️ Tempo esgotado: você tomou o dano.","s");f("take")})});
+  log(`Você decidiu: <b>${k==="take"?(rev?"não reviver":"tomar o dano"):opts.find(o=>o.k===k).t.replace(/\s*\(.*\)/,"")}</b> com ${def.name}.`,"p");if(G.mp==="net")mpSend({t:"dec",k});setMode("wait","");return k}
+
+async function resolveAttack(side,att,def){const ds=side==="p"?"b":"p";
+  log(`<b>${att.name}</b> (ATK ${att.atk}) ataca <b>${def.name}</b> (DEF ${def.def}${def.turret>0?` + Torreta ${def.turret}`:""}).`,side);await hop(att);
+  const opts=[];if(def.dodge>0)opts.push({k:"dodge",t:"🌀 Desviar"});if(def.block>0)opts.push({k:"block",t:"🧱 Bloquear (−70%)"});if(def.magnet>0)opts.push({k:"magnet",t:"🧲 Repelir (−30%)"});
+  let ch;if(def.armed&&def.magnet>0){ch="magnet";log(`🧲 ${def.name} estava preparado e repele automaticamente!`,ds)}else ch=opts.length?await decide(ds,opts,def,att):"take";
+  const burnIt=()=>{if(att.fire&&!def.water&&!def.dead&&def.burn<2){def.burn=2;log(`🔥 ${def.name} pegou fogo (2 rodadas, 5 de dano)!`,side)}};
+  if(ch==="dodge"){def.dodge--;log(`💨 ${def.name} desviou!`,ds);await hop(def);render();return}
+  if(ch==="magnet"){def.magnet--;def.armed=false;const back=Math.round(att.atk*.7);log(`🧲 ${def.name} repeliu: ${back} de dano volta em ${att.name} (a chama não o afeta).`,ds);return hurt(att,back,false,ds)}
+  let dmg=att.atk;if(ch==="block"){def.block--;dmg=Math.ceil(dmg*.3);log(`🧱 ${def.name} bloqueou: dano ${att.atk} → ${dmg}.`,ds)}
+  await hurt(def,dmg,!!att.pierce,side);burnIt();render()}
+
+async function hurt(r,amt,pierce,cls){const os=owner(r);G.flash=r;
+  if(r.turret>0){if(pierce){log(`🗡️ Perfuração atravessa e destrói a Torreta de ${r.name}!`,cls);r.turret=0}
+    else{const t=r.turret;r.turret=Math.max(0,t-amt);log(`🔫 Torreta de ${r.name}: ${t} − ${amt} = ${r.turret}.${r.turret?"":" Torreta destruída!"}`,cls);render();await sleep(400);G.flash=null;return}}
+  if(r.layers&&!pierce){const rem=r.def%10||10;if(amt>rem){log(`🟣 Só uma camada quebra por golpe (dano limitado a ${rem}).`,cls);amt=rem}}
+  const b=r.def;r.def-=amt;lay(r);
+  if(r.def>0){log(`DEF ${b} − ${amt} = <b>${r.def}</b>. ${r.name} sobrevive.`,cls);render();await sleep(350);G.flash=null;return}
+  log(`DEF ${b} − ${amt} = ${r.def} → ${r.name} seria destruído.`,cls);
+  const rv=r.revive>0?await decide(os,[{k:"revive",t:"♻️ Usar Reviver"}],r,null):"take";
+  if(rv==="revive"){r.revive--;r.atk=r.baseAtk;r.def=Math.floor(r.base/2);r.revived=true;r.burn=0;
+    log(`✨ ${r.name} reviveu! Reviver gasto (0 restantes). ATK base (${r.atk}) e DEF = metade da original (${r.base} → ${r.def}).`,cls)}
+  else{r.dead=true;r.revived=false;r.def=0;log(`💥 ${r.name} foi derrotado de vez e saiu do jogo!`,cls);G.dying=r;render();await sleep(950);G.dying=null;
+    if(r.fridge&&os==="p"&&!alive("p").length){G.bonus+=15;log("❄️ O Refrigerador foi o último a cair: +15 moedas!","p")}}
+  render();await sleep(250);G.flash=null}
+
+pendingRoom=readRoom();if(P&&unlocked)afterEnter();else show(P?"login":"acct");
+</script>
+</body>
+</html>
