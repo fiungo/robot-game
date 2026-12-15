@@ -265,27 +265,40 @@ async function botTurn(){if(G.mp==="net")return oppTurn();setMode("wait","Vez do
   
   
 /* ===================== MULTIPLAYER =====================
-   Configuração do servidor online (tempo real):
-   provider: "auto" = usa o banco compartilhado do Claude (db) se existir, senão modo teste local
-             "supabase" = usa Supabase REST (preencha supabaseUrl e supabaseKey)
-             "local" = desativa o multiplayer (sem servidor)
-   Supabase: crie a tabela  create table rooms(code text primary key, data jsonb);
-   e libere select/insert/update para a chave anon (RLS). Só funciona se a página for hospedada onde o navegador pode acessar o Supabase. */
-const MP_CONFIG={provider:"auto",supabaseUrl:"",supabaseKey:"",table:"rooms"};
+   Firebase Realtime Database (tempo real). Configuração única abaixo.
+   No Firebase Console > Realtime Database > Regras, permita ler/escrever em "rooms", por exemplo:
+   { "rules": { "rooms": { ".read": true, ".write": true } } }
+   (a partida só existe quando um segundo jogador abre o link ou digita o código da sala) */
+const MP_CONFIG = {
+  apiKey: "AIzaSyAcWXKPBuX6pPVfzdSxqWTNjj6I_tomLA0",
+  authDomain: "robot-game-mp.firebaseapp.com",
+  databaseURL: "https://robot-game-mp-default-rtdb.firebaseio.com",
+  projectId: "robot-game-mp",
+  storageBucket: "robot-game-mp.firebasestorage.app",
+  messagingSenderId: "658351611361",
+  appId: "1:658351611361:web:5034ed553fdb22603706a0",
+  measurementId: "G-Y3ECM3PVJC"
+};
 let T=null,MPX=null,mpS=null,mpCode="",pendingRoom=null;
 const CH="ABCDEFGHJKLMNPQRSTUVWXYZ23456789",genCode=()=>Array.from({length:6},()=>CH[Math.floor(Math.random()*CH.length)]).join("");
 const parseCode=s=>{s=String(s||"").trim();const m=s.match(/sala[=-]([A-Za-z0-9]{4,10})/i)||s.match(/^([A-Za-z0-9]{4,10})$/);return m?m[1].toUpperCase():null};
 const readRoom=()=>{try{const m=(location.search+location.hash).match(/sala[=-]([A-Za-z0-9]{4,10})/i);return m?m[1].toUpperCase():null}catch(e){return null}};
 function afterEnter(){show("home");if(pendingRoom){const c=pendingRoom;pendingRoom=null;show("mp");mpJoin(c)}}
 async function mpInit(){
-  if(T)return T;const p=MP_CONFIG.provider;
-  if((p==="auto"||p==="claude")&&typeof claude!=="undefined"){try{const db=await claude.use("db");if(db){T={name:"Claude (tempo real)",set:(path,o)=>db.doc(path).set(o),get:async path=>{const s=await db.doc(path).get();return s.exists?s.data():null},sub:(path,cb)=>db.doc(path).onSnapshot(s=>cb(s.exists?s.data():null),()=>{})};return T}}catch(e){}}
-  if(p==="supabase"&&MP_CONFIG.supabaseUrl){const K=MP_CONFIG.supabaseKey,H={apikey:K,Authorization:"Bearer "+K,"Content-Type":"application/json"},U=MP_CONFIG.supabaseUrl+"/rest/v1/"+MP_CONFIG.table;
-    T={name:"Supabase",set:(path,o)=>fetch(U,{method:"POST",headers:{...H,Prefer:"resolution=merge-duplicates"},body:JSON.stringify({code:path,data:o})}).then(r=>{if(!r.ok)throw 0}),
-      get:async path=>{const r=await fetch(U+"?code=eq."+encodeURIComponent(path)+"&select=data",{headers:H}),j=await r.json();return j[0]?j[0].data:null},
-      sub:(path,cb)=>{let last="";const t=setInterval(async()=>{try{const d=await T.get(path),s=JSON.stringify(d);if(s!==last){last=s;cb(d)}}catch(e){}},1000);return()=>clearInterval(t)}};return T}
-  T={name:"local",local:true};return T}
-async function rMP(){const t=await mpInit();$("mp-room").classList.add("hide");$("mp-info").textContent=t.local?"🔴 Multiplayer indisponível: nenhum servidor conectado. Configure MP_CONFIG no código para jogar online. A partida só começa quando outro jogador abre o link ou digita o código da sala.":"🟢 Conectado: "+t.name+". Envie o código ou o link da sala para seu amigo."}
+  if(T)return T;
+  try{
+    const B="https://www.gstatic.com/firebasejs/10.12.2/";
+    const {initializeApp,getApps,getApp}=await import(B+"firebase-app.js");
+    const {getDatabase,ref,set,get,onValue,onDisconnect}=await import(B+"firebase-database.js");
+    const app=getApps().length?getApp():initializeApp(MP_CONFIG),db=getDatabase(app);
+    T={name:"Firebase (tempo real)",
+      set:(path,o)=>set(ref(db,path),JSON.parse(JSON.stringify(o))),
+      get:async path=>{const s=await get(ref(db,path));return s.exists()?s.val():null},
+      sub:(path,cb)=>onValue(ref(db,path),s=>cb(s.exists()?s.val():null),()=>{}),
+      cleanup:path=>onDisconnect(ref(db,path)).remove()};
+    return T;
+  }catch(e){return{name:"offline",local:true}}}
+async function rMP(){const t=await mpInit();$("mp-room").classList.add("hide");$("mp-info").textContent=t.local?"🔴 Multiplayer indisponível: não foi possível ligar ao Firebase (verifique a internet, a configuração e as regras do banco). A partida só começa quando outro jogador abre o link ou digita o código da sala.":"🟢 Conectado: "+t.name+". Envie o código ou o link da sala para seu amigo."}
 function mpMsg(t){const r=$("mp-room");r.classList.remove("hide");r.textContent=t}
 function showRoom(code,msg){mpCode=code;let link="";try{link=location.href.split("#")[0].split("?")[0]+"#sala-"+code}catch(e){}
   const r=$("mp-room");r.classList.remove("hide");
@@ -295,16 +308,16 @@ async function mpCopy(v){try{await navigator.clipboard.writeText(v);$("mp-st").t
 const cleanRoster=r=>Array.isArray(r)&&r.length===6&&r.every(i=>typeof i==="string"&&Object.prototype.hasOwnProperty.call(D,i))?r.slice():null;
 
 async function mpCreate(){
-  const t=await mpInit(),code=genCode();if(t.local)return mpMsg("Multiplayer indisponível: nenhum servidor conectado.");showRoom(code,"Aguardando outro jogador abrir o link ou digitar o código…");
+  const t=await mpInit(),code=genCode();if(t.local)return mpMsg("Multiplayer indisponível: não foi possível ligar ao Firebase.");showRoom(code,"Aguardando outro jogador abrir o link ou digitar o código…");
   
   mpS={code,host:true,my:[],oppMoves:[],rIdx:0,unsubs:[],myInfo:{},myPath:"rooms/"+code+"/m/h",oppPath:"rooms/"+code+"/m/g",started:false,w:null};
-  try{await t.set("rooms/"+code,{name:P.name,roster:P.rosters[P.active]});await t.set(mpS.myPath,{moves:[]})}catch(e){return showRoom(code,"Erro ao criar a sala no servidor.")}
+  try{await t.set("rooms/"+code,{name:P.name,roster:P.rosters[P.active]});await t.set(mpS.myPath,{moves:[]});try{t.cleanup("rooms/"+code)}catch(x){}}catch(e){return showRoom(code,"Erro ao criar a sala no servidor.")}
   mpS.unsubs.push(t.sub(mpS.oppPath,d=>{if(!d)return;mpS.oppMoves=Array.isArray(d.moves)?d.moves:[];if(!mpS.started&&d.roster){mpS.started=true;mpBegin(d)}else mpPump()}))}
 async function mpJoin(raw){
   const code=parseCode(raw);if(!code)return mpMsg("Código ou link inválido.");
   const t=await mpInit();
-  if(t.local)return mpMsg("Multiplayer indisponível: nenhum servidor conectado.");
-  try{const meta=await t.get("rooms/"+code);if(!meta||!meta.roster)return mpMsg("Sala não encontrada.");
+  if(t.local)return mpMsg("Multiplayer indisponível: não foi possível ligar ao Firebase.");
+  try{const meta=await t.get("rooms/"+code);if(!meta||!meta.roster)return mpMsg("Sala não encontrada.");if(await t.get("rooms/"+code+"/m/g"))return mpMsg("A sala já está cheia.");
     mpS={code,host:false,my:[],oppMoves:[],rIdx:0,unsubs:[],myInfo:{name:P.name,roster:P.rosters[P.active]},myPath:"rooms/"+code+"/m/g",oppPath:"rooms/"+code+"/m/h",started:true,w:null};
     await t.set(mpS.myPath,{...mpS.myInfo,moves:[]});
     mpS.unsubs.push(t.sub(mpS.oppPath,d=>{if(d){mpS.oppMoves=Array.isArray(d.moves)?d.moves:[];mpPump()}}));
@@ -321,7 +334,7 @@ async function oppTurn(){setMode("wait","Vez de "+G.oppName+"…");const m=await
   if(m.t==="bs"||m.t==="ba"){if(G.b[i].banana<=0)return mpWin();return banana("b",G.b[i],m.t==="bs")}
   if(m.t==="rp"){if(G.b[i].magnet<=0)return mpWin();return arm("b",G.b[i])}
   return mpWin()}
-async function syncStats(){try{const u=await claude.use("user"),db=await claude.use("db");if(!u||!db)return;const id=await u.id();await db.doc("data/users/"+id+"/stats").set({w:P.w,l:P.l,mw:P.mw,ml:P.ml,ts:Date.now()})}catch(e){}}
+async function syncStats(){/* estatísticas ficam salvas no localStorage deste navegador */}
 const burnDoomed=d=>d.burn>0&&!d.water&&d.revive<=0&&d.def<=5*d.burn;
 function botPlan(){
   const me=alive("b"),foe=alive("p"),thr=Math.max(...foe.map(r=>r.atk)),C=[];
