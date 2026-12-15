@@ -268,7 +268,7 @@ async function botTurn(){if(G.mp==="net")return oppTurn();setMode("wait","Vez do
    Configuração do servidor online (tempo real):
    provider: "auto" = usa o banco compartilhado do Claude (db) se existir, senão modo teste local
              "supabase" = usa Supabase REST (preencha supabaseUrl e supabaseKey)
-             "local" = sempre modo teste/simulação
+             "local" = desativa o multiplayer (sem servidor)
    Supabase: crie a tabela  create table rooms(code text primary key, data jsonb);
    e libere select/insert/update para a chave anon (RLS). Só funciona se a página for hospedada onde o navegador pode acessar o Supabase. */
 const MP_CONFIG={provider:"auto",supabaseUrl:"",supabaseKey:"",table:"rooms"};
@@ -285,7 +285,7 @@ async function mpInit(){
       get:async path=>{const r=await fetch(U+"?code=eq."+encodeURIComponent(path)+"&select=data",{headers:H}),j=await r.json();return j[0]?j[0].data:null},
       sub:(path,cb)=>{let last="";const t=setInterval(async()=>{try{const d=await T.get(path),s=JSON.stringify(d);if(s!==last){last=s;cb(d)}}catch(e){}},1000);return()=>clearInterval(t)}};return T}
   T={name:"local",local:true};return T}
-async function rMP(){const t=await mpInit();$("mp-room").classList.add("hide");$("mp-info").textContent=t.local?"🧪 Modo teste local: nenhum servidor conectado. As salas são simuladas (sem moedas e sem estatísticas) para validar a interface. Configure MP_CONFIG no código para jogar online.":"🟢 Conectado: "+t.name+". Envie o código ou o link da sala para seu amigo."}
+async function rMP(){const t=await mpInit();$("mp-room").classList.add("hide");$("mp-info").textContent=t.local?"🔴 Multiplayer indisponível: nenhum servidor conectado. Configure MP_CONFIG no código para jogar online. A partida só começa quando outro jogador abre o link ou digita o código da sala.":"🟢 Conectado: "+t.name+". Envie o código ou o link da sala para seu amigo."}
 function mpMsg(t){const r=$("mp-room");r.classList.remove("hide");r.textContent=t}
 function showRoom(code,msg){mpCode=code;let link="";try{link=location.href.split("#")[0].split("?")[0]+"#sala-"+code}catch(e){}
   const r=$("mp-room");r.classList.remove("hide");
@@ -293,17 +293,17 @@ function showRoom(code,msg){mpCode=code;let link="";try{link=location.href.split
   $("mp-link").value=link;$("mp-st").textContent=msg}
 async function mpCopy(v){try{await navigator.clipboard.writeText(v);$("mp-st").textContent="Copiado!"}catch(e){const i=$("mp-link");const old=i.value;i.value=v;i.select();try{document.execCommand("copy");$("mp-st").textContent="Copiado!"}catch(x){$("mp-st").textContent="Selecione e copie manualmente."}i.value=old}}
 const cleanRoster=r=>Array.isArray(r)&&r.length===6&&r.every(i=>typeof i==="string"&&Object.prototype.hasOwnProperty.call(D,i))?r.slice():null;
-function startSim(){MPX={mode:"sim",roster:Object.keys(D).sort(()=>Math.random()-.5).slice(0,6),name:"Jogador Simulado",host:true};startGame()}
+
 async function mpCreate(){
-  const t=await mpInit(),code=genCode();showRoom(code,"Aguardando um amigo entrar…");
-  if(t.local){await sleep(2500);$("mp-st").textContent="Jogador Simulado entrou (modo teste)!";await sleep(900);return startSim()}
+  const t=await mpInit(),code=genCode();if(t.local)return mpMsg("Multiplayer indisponível: nenhum servidor conectado.");showRoom(code,"Aguardando outro jogador abrir o link ou digitar o código…");
+  
   mpS={code,host:true,my:[],oppMoves:[],rIdx:0,unsubs:[],myInfo:{},myPath:"rooms/"+code+"/m/h",oppPath:"rooms/"+code+"/m/g",started:false,w:null};
   try{await t.set("rooms/"+code,{name:P.name,roster:P.rosters[P.active]});await t.set(mpS.myPath,{moves:[]})}catch(e){return showRoom(code,"Erro ao criar a sala no servidor.")}
   mpS.unsubs.push(t.sub(mpS.oppPath,d=>{if(!d)return;mpS.oppMoves=Array.isArray(d.moves)?d.moves:[];if(!mpS.started&&d.roster){mpS.started=true;mpBegin(d)}else mpPump()}))}
 async function mpJoin(raw){
   const code=parseCode(raw);if(!code)return mpMsg("Código ou link inválido.");
   const t=await mpInit();
-  if(t.local){showRoom(code,"Entrando na sala (modo teste)…");await sleep(1200);return startSim()}
+  if(t.local)return mpMsg("Multiplayer indisponível: nenhum servidor conectado.");
   try{const meta=await t.get("rooms/"+code);if(!meta||!meta.roster)return mpMsg("Sala não encontrada.");
     mpS={code,host:false,my:[],oppMoves:[],rIdx:0,unsubs:[],myInfo:{name:P.name,roster:P.rosters[P.active]},myPath:"rooms/"+code+"/m/g",oppPath:"rooms/"+code+"/m/h",started:true,w:null};
     await t.set(mpS.myPath,{...mpS.myInfo,moves:[]});
